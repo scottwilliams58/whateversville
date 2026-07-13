@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Whateversville — a town generator</title>
+<style>
+  :root {
+    --paper: #f6f1e5;
+    --ink: #2b2620;
+    --ink-soft: #6b6152;
+    --accent: #b5502a;
+    --card: #fffdf7;
+    --line: #d9cfba;
+    --grass: #b8cf9c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: Georgia, "Times New Roman", serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 24px 16px 64px; }
+
+  header { text-align: center; padding: 24px 0 8px; }
+  .kicker {
+    font-family: "Trebuchet MS", Verdana, sans-serif;
+    font-size: 12px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  h1 { font-size: clamp(34px, 6vw, 56px); font-weight: normal; margin: 4px 0 2px; }
+  .motto { font-style: italic; color: var(--ink-soft); font-size: 18px; }
+  .statline {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px;
+    margin: 16px 0 6px; font-family: "Trebuchet MS", Verdana, sans-serif;
+    font-size: 13px; color: var(--ink-soft);
+  }
+  .statline b { color: var(--ink); font-weight: 600; }
+
+  .controls { display: flex; justify-content: center; gap: 10px; margin: 14px 0 26px; }
+  button {
+    font-family: "Trebuchet MS", Verdana, sans-serif;
+    font-size: 14px; padding: 9px 18px; cursor: pointer;
+    border: 1.5px solid var(--ink); border-radius: 999px;
+    background: var(--card); color: var(--ink);
+    box-shadow: 2px 2px 0 var(--ink);
+    transition: transform .06s ease, box-shadow .06s ease;
+  }
+  button:hover { transform: translate(-1px,-1px); box-shadow: 3px 3px 0 var(--ink); }
+  button:active { transform: translate(2px,2px); box-shadow: 0 0 0 var(--ink); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--ink); }
+
+  section { margin-top: 34px; }
+  h2 {
+    font-size: 15px; font-family: "Trebuchet MS", Verdana, sans-serif;
+    text-transform: uppercase; letter-spacing: 2.5px; color: var(--ink-soft);
+    border-bottom: 1.5px solid var(--line); padding-bottom: 8px; margin-bottom: 16px;
+    display: flex; justify-content: space-between; align-items: baseline;
+  }
+  h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; font-style: italic; }
+
+  .mapframe {
+    border: 1.5px solid var(--ink); border-radius: 10px; overflow: hidden;
+    box-shadow: 4px 4px 0 var(--ink); background: var(--grass);
+  }
+  .mapframe svg { display: block; width: 100%; height: auto; }
+
+  .citizens { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+  .citizen {
+    background: var(--card); border: 1.5px solid var(--line); border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .citizen .face { font-size: 26px; float: right; margin-left: 8px; }
+  .citizen .name { font-weight: bold; font-size: 17px; }
+  .citizen .job {
+    font-family: "Trebuchet MS", Verdana, sans-serif; font-size: 12.5px;
+    color: var(--accent); text-transform: uppercase; letter-spacing: 1px; margin: 2px 0 8px;
+  }
+  .citizen .quirk { font-size: 14.5px; color: var(--ink-soft); font-style: italic; }
+  .citizen.mayor { border-color: var(--accent); border-width: 2px; }
+  .citizen .badge {
+    font-family: "Trebuchet MS", Verdana, sans-serif; font-size: 10.5px;
+    background: var(--accent); color: #fff; padding: 2px 8px; border-radius: 999px;
+    letter-spacing: 1px; text-transform: uppercase; vertical-align: 2px; margin-left: 6px;
+  }
+
+  .news { background: var(--card); border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 22px; }
+  .news li { list-style: none; padding: 13px 0; border-bottom: 1px dashed var(--line); font-size: 17px; }
+  .news li:last-child { border-bottom: none; }
+  .news .tag {
+    font-family: "Trebuchet MS", Verdana, sans-serif; font-size: 11px;
+    letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); display: block;
+  }
+
+  footer {
+    margin-top: 44px; text-align: center; color: var(--ink-soft);
+    font-size: 13px; font-family: "Trebuchet MS", Verdana, sans-serif;
+  }
+  footer code { background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: var(--ink); color: var(--paper); padding: 10px 20px; border-radius: 999px;
+    font-family: "Trebuchet MS", Verdana, sans-serif; font-size: 13px;
+    transition: transform .25s ease, opacity .25s ease; pointer-events: none; opacity: 0;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Greater Whateversville · District Registry</div>
+    <h1 id="townName"></h1>
+    <div class="motto" id="motto"></div>
+    <div class="statline">
+      <span>Founded <b id="founded"></b></span>
+      <span>Population <b id="population"></b></span>
+      <span>Weather <b id="weather"></b></span>
+      <span>Town animal <b id="animal"></b></span>
+    </div>
+    <div class="controls">
+      <button class="primary" id="btnNew">Visit another town →</button>
+      <button id="btnCopy">Copy link to this town</button>
+    </div>
+  </header>
+
+  <section>
+    <h2>Official Map <small id="surveyor"></small></h2>
+    <div class="mapframe" id="map"></div>
+  </section>
+
+  <section>
+    <h2>Notable Citizens <small>as voted at the last potluck</small></h2>
+    <div class="citizens" id="citizens"></div>
+  </section>
+
+  <section>
+    <h2>The Local Paper <small id="paperName"></small></h2>
+    <ul class="news" id="news"></ul>
+  </section>
+
+  <footer>
+    Town seed <code id="seedLabel"></code> — every seed is a real place (here).
+    Built with zero dependencies and one afternoon.
+  </footer>
+</div>
+<div class="toast" id="toast">Link copied — safe travels</div>
+
+<script>
+"use strict";
+
+/* ---------- seeded randomness ---------- */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+let rng = Math.random;
+const pick = arr => arr[Math.floor(rng() * arr.length)];
+const rint = (a, b) => a + Math.floor(rng() * (b - a + 1));
+const chance = p => rng() < p;
+
+/* ---------- word banks ---------- */
+const TOWN_FIRST = ["Mumble","Pickle","Fiddle","Wobble","Bramble","Puddle","Doodle","Whimsy",
+  "Clatter","Nutmeg","Waffle","Bumble","Thistle","Marzipan","Gravy","Noodle","Snicker",
+  "Tumble","Quibble","Dither","Hushpuppy","Rhubarb","Gloaming","Butterscotch","Parsnip"];
+const TOWN_LAST = ["ton","ville","burg"," Hollow"," Creek"," Falls"," Junction"," Corners",
+  " Gulch"," Flats"," Heights"," Bend"," Notch"," Pines"," Landing"," Crossing"," Meadow"];
+const MOTTOS = [
+  "Where the {noun}s are {adj} and so are we",
+  "You can't spell {town} without trying",
+  "Gateway to the slightly larger town nearby",
+  "Proudly {adj} since {year}",
+  "Home of the world's third-largest {noun}",
+  "Come for the {noun}, stay because your car won't start",
+  "A nice place to be {adj}",
+  "The {noun} capital of this immediate area"
+];
+const NOUNS = ["turnip","accordion","gazebo","pothole","casserole","weathervane","mailbox",
+  "sourdough","raccoon","harmonica","flannel","pontoon","zucchini","birdbath","yarn"];
+const ADJS = ["moist","adequate","legendary","suspicious","cozy","haunted","zesty",
+  "punctual","damp","festive","humble","radiant","stubborn","gleaming"];
+const FIRST_NAMES = ["Opal","Werner","Dottie","Clem","Marguerite","Buford","Petunia","Ansel",
+  "Vera","Milt","Junebug","Orville","Fern","Gus","Lorna","Chester","Maybelle","Roscoe",
+  "Edwina","Percy","Tilda","Homer","Beulah","Stan","Cricket","Delmar"];
+const LAST_NAMES = ["Grubbs","Pumpernickel","Vandersloot","Crabtree","Ockle","Bixby","Tromp",
+  "Higgins","Dinkle","Fothergill","Muntz","Peppercorn","Snodgrass","Wexler","Croon",
+  "Batterby","Quince","Hobnail","Splint","Marrow"];
+const JOBS = ["Mayor-for-Now","Librarian & Locksmith","Weather Guesser","Pond Warden",
+  "Head of Parades","Retired (from what, unclear)","Diner Philosopher","Chief Bait Consultant",
+  "Freelance Neighbor","Gazebo Superintendent","Night Baker","Bridge Inspector (no bridge yet)",
+  "Town Crier (indoor voice)","Registrar of Squirrels","Assistant to the Mayor's Dog"];
+const QUIRKS = [
+  "Waves at trains. There is no railroad.",
+  "Has won the chili cook-off {n} years running; competes alone.",
+  "Claims to remember the town before it existed.",
+  "Keeps a ledger of every cloud deemed 'suspicious.'",
+  "Owns {n} identical hats and denies it.",
+  "Once fought the {noun} and speaks of it often.",
+  "Whittles tiny copies of buildings before they're built.",
+  "Is legally required to be introduced as 'the {adj} one.'",
+  "Refuses to say the word 'Tuesday.' No one asks anymore.",
+  "Banned from the pond for reasons the pond won't discuss.",
+  "Teaches parallel parking to anyone who makes eye contact.",
+  "Sends letters to the town; the town writes back.",
+  "Predicted the {year} {noun} shortage. Nobody listened.",
+  "Can hear the diner's coffee from home."
+];
+const HEADLINES = [
+  ["CIVIC AFFAIRS","Town council votes 4–3 that the {noun} 'stays exactly where it is'"],
+  ["BREAKING","{name} spots the {animal} again; {animal} declines to comment"],
+  ["WEATHER","Forecast calls for {weather}, followed by mild disagreement about it"],
+  ["SPORTS","Bowling league playoffs postponed after ball declared '{adj}'"],
+  ["COMMERCE","Diner introduces second item to menu; lines form immediately"],
+  ["MYSTERY","Something {adj} seen near {street}; residents thrilled"],
+  ["EDUCATION","School spelling bee ends in tie after everyone spells '{noun}' differently"],
+  ["OPINION","LETTER: 'The gazebo knows what it did,' writes {name}"],
+  ["INFRASTRUCTURE","Pothole on {street} celebrates {n}th birthday; cake at noon"],
+  ["NATURE","Pond level described as 'about right'"]
+];
+const WEATHERS = ["ambitious drizzle","aggressively pleasant","fog with opinions","sideways sun",
+  "two kinds of wind","commemorative frost","warm-ish","heirloom overcast","decorative haze"];
+const ANIMALS = ["mothman (emeritus)","one enormous carp","a civic possum","the Fourth Goose",
+  "an unpaid owl","a beaver with tenure","some manner of weasel","the diner cat"];
+const FACES = ["👵","👴","🧑‍🌾","👨‍🍳","🧓","👩‍🔧","🕵️","🧙","👷","🎣","🧶","🪕"];
+const STREET_KINDS = ["Rd","St","Ave","Ln","Way"];
+const PAPER_NAMES = ["The {town} Bugle","The {town} Picayune","The Weekly {noun}",
+  "The {town} Honker","The {adj} Times"];
+const BUILDING_LABELS = ["🏛 Town Hall","🥞 Diner","📚 Library","💈 Barber","🎳 Bowl-o-rama",
+  "🪱 Bait Shop","📮 Post Office","🎪 Gazebo Annex"];
+const BUILDING_COLORS = ["#d9a066","#c98b8b","#a3b18a","#c9b26b","#9fb4c7","#c58f5a","#b8a1c7"];
+
+/* ---------- template fill ---------- */
+function fill(tpl, ctx) {
+  return tpl.replace(/\{(\w+)\}/g, (_, k) => ctx[k] !== undefined ? ctx[k] : "{" + k + "}");
+}
+
+/* ---------- map ---------- */
+function buildMap(town) {
+  const W = 800, H = 500, ROAD = 18;
+  const svg = [];
+  svg.push(`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Map of ${town.name}">`);
+  svg.push(`<rect width="${W}" height="${H}" fill="#b8cf9c"/>`);
+
+  // meadow patches
+  for (let i = 0; i < 6; i++) {
+    svg.push(`<ellipse cx="${rint(0,W)}" cy="${rint(0,H)}" rx="${rint(60,140)}" ry="${rint(30,70)}" fill="#aec593" opacity="0.7"/>`);
+  }
+
+  // roads: 2 horizontal, 2-3 vertical, spaced apart
+  const hRoads = [], vRoads = [];
+  const pickSpaced = (min, max, count, gap) => {
+    const out = [];
+    let guard = 0;
+    while (out.length < count && guard++ < 200) {
+      const v = rint(min, max);
+      if (out.every(o => Math.abs(o - v) > gap)) out.push(v);
+    }
+    return out.sort((a, b) => a - b);
+  };
+  pickSpaced(90, H - 90, 2, 120).forEach(y => hRoads.push(y));
+  pickSpaced(90, W - 90, rint(2, 3), 140).forEach(x => vRoads.push(x));
+
+  for (const y of hRoads) {
+    svg.push(`<rect x="0" y="${y - ROAD / 2}" width="${W}" height="${ROAD}" fill="#8d857a"/>`);
+    svg.push(`<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="#f0e9d8" stroke-width="1.5" stroke-dasharray="10 8"/>`);
+  }
+  for (const x of vRoads) {
+    svg.push(`<rect x="${x - ROAD / 2}" y="0" width="${ROAD}" height="${H}" fill="#8d857a"/>`);
+    svg.push(`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#f0e9d8" stroke-width="1.5" stroke-dasharray="10 8"/>`);
+  }
+
+  // pond, kept off the roads
+  let pond = null;
+  for (let t = 0; t < 30 && !pond; t++) {
+    const px = rint(70, W - 70), py = rint(60, H - 60);
+    const clear = hRoads.every(y => Math.abs(py - y) > 70) && vRoads.every(x => Math.abs(px - x) > 90);
+    if (clear) pond = { x: px, y: py, rx: rint(38, 60), ry: rint(24, 36) };
+  }
+  if (pond) {
+    svg.push(`<ellipse cx="${pond.x}" cy="${pond.y}" rx="${pond.rx}" ry="${pond.ry}" fill="#7fa8c9" stroke="#5e88ab" stroke-width="2"/>`);
+    svg.push(`<ellipse cx="${pond.x - pond.rx / 4}" cy="${pond.y - pond.ry / 4}" rx="${pond.rx / 3}" ry="${pond.ry / 4}" fill="#9dc0da"/>`);
+    svg.push(`<text x="${pond.x}" y="${pond.y + pond.ry + 14}" font-size="11" text-anchor="middle" fill="#3d3629" font-style="italic" font-family="Georgia,serif">${town.pondName}</text>`);
+  }
+
+  // buildings along roads
+  const buildings = [];
+  const collides = (x, y) =>
+    buildings.some(b => Math.abs(b.x - x) < 46 && Math.abs(b.y - y) < 42) ||
+    (pond && Math.abs(pond.x - x) < pond.rx + 34 && Math.abs(pond.y - y) < pond.ry + 30);
+  const nearCross = (x, y) =>
+    vRoads.some(vx => Math.abs(x - vx) < 34) && hRoads.some(hy => Math.abs(y - hy) < 34);
+
+  for (const y of hRoads) {
+    for (let x = 60; x < W - 60; x += rint(52, 78)) {
+      if (vRoads.some(vx => Math.abs(x - vx) < 36)) continue;
+      const side = chance(0.5) ? -1 : 1;
+      const by = y + side * rint(26, 40);
+      if (!chance(0.72) || collides(x, by) || by < 30 || by > H - 34) continue;
+      buildings.push({ x, y: by });
+    }
+  }
+  for (const x of vRoads) {
+    for (let y = 50; y < H - 50; y += rint(56, 84)) {
+      if (hRoads.some(hy => Math.abs(y - hy) < 36)) continue;
+      const side = chance(0.5) ? -1 : 1;
+      const bx = x + side * rint(26, 40);
+      if (!chance(0.6) || collides(bx, y) || nearCross(bx, y) || bx < 34 || bx > W - 34) continue;
+      buildings.push({ x: bx, y });
+    }
+  }
+
+  // pick a few landmarks
+  const labels = [...BUILDING_LABELS];
+  const landmarkCount = Math.min(rint(4, 6), buildings.length);
+  const landmarkIdx = new Set();
+  while (landmarkIdx.size < landmarkCount) landmarkIdx.add(rint(0, buildings.length - 1));
+
+  buildings.forEach((b, i) => {
+    const isLandmark = landmarkIdx.has(i) && labels.length;
+    const w = isLandmark ? rint(34, 42) : rint(22, 32);
+    const h = isLandmark ? rint(26, 32) : rint(18, 26);
+    const color = pick(BUILDING_COLORS);
+    svg.push(`<rect x="${b.x - w / 2}" y="${b.y - h / 2}" width="${w}" height="${h}" rx="2" fill="${color}" stroke="#4a4238" stroke-width="1.5"/>`);
+    svg.push(`<rect x="${b.x - w / 2 + 3}" y="${b.y - h / 2 + 3}" width="${w - 6}" height="${Math.max(4, h / 3)}" fill="#00000022"/>`);
+    if (isLandmark) {
+      const label = labels.splice(rint(0, labels.length - 1), 1)[0];
+      svg.push(`<text x="${b.x}" y="${b.y + h / 2 + 13}" font-size="11" text-anchor="middle" fill="#2b2620" font-family="Trebuchet MS,Verdana,sans-serif">${label}</text>`);
+    }
+  });
+
+  // trees
+  for (let i = 0; i < 40; i++) {
+    const tx = rint(15, W - 15), ty = rint(15, H - 15);
+    const roadClear = hRoads.every(y => Math.abs(ty - y) > 26) && vRoads.every(x => Math.abs(tx - x) > 26);
+    const bClear = buildings.every(b => Math.abs(b.x - tx) > 34 || Math.abs(b.y - ty) > 30);
+    const pClear = !pond || Math.abs(pond.x - tx) > pond.rx + 16 || Math.abs(pond.y - ty) > pond.ry + 14;
+    if (!roadClear || !bClear || !pClear) continue;
+    const r = rint(6, 11);
+    svg.push(`<circle cx="${tx}" cy="${ty}" r="${r}" fill="${chance(0.5) ? "#6f9450" : "#7fa35c"}" stroke="#54713c" stroke-width="1.2"/>`);
+  }
+
+  // street names
+  town.streets.forEach((name, i) => {
+    if (i < hRoads.length) {
+      svg.push(`<text x="14" y="${hRoads[i] - 13}" font-size="11.5" fill="#3d3629" font-style="italic" font-family="Georgia,serif">${name}</text>`);
+    } else if (i - hRoads.length < vRoads.length) {
+      const x = vRoads[i - hRoads.length];
+      svg.push(`<text x="${x + 14}" y="24" font-size="11.5" fill="#3d3629" font-style="italic" font-family="Georgia,serif" transform="rotate(90 ${x + 14} 24)">${name}</text>`);
+    }
+  });
+
+  // compass
+  svg.push(`<g font-family="Georgia,serif" fill="#3d3629"><circle cx="${W - 40}" cy="42" r="20" fill="#f6f1e5" stroke="#4a4238" stroke-width="1.5"/><text x="${W - 40}" y="38" font-size="12" text-anchor="middle">N</text><path d="M ${W - 40} 44 l -4 8 l 4 -3 l 4 3 z" fill="#b5502a"/></g>`);
+
+  svg.push(`</svg>`);
+  return svg.join("");
+}
+
+/* ---------- town assembly ---------- */
+function generateTown(seed) {
+  rng = mulberry32(seed);
+
+  const name = pick(TOWN_FIRST) + pick(TOWN_LAST);
+  const year = rint(1704, 1988);
+  const noun = pick(NOUNS);
+  const adj = pick(ADJS);
+  const ctxBase = { town: name, year, noun, adj };
+  const motto = fill(pick(MOTTOS), ctxBase);
+
+  const streets = [];
+  const usedStreetWords = new Set();
+  while (streets.length < 5) {
+    const base = chance(0.5) ? "Old " + cap(pick(NOUNS)) : pick(LAST_NAMES);
+    if (usedStreetWords.has(base)) continue;
+    usedStreetWords.add(base);
+    streets.push(base + " " + pick(STREET_KINDS));
+  }
+
+  const citizens = [];
+  const usedNames = new Set();
+  const jobPool = JOBS.slice(1);
+  while (citizens.length < 6) {
+    const full = pick(FIRST_NAMES) + " " + pick(LAST_NAMES);
+    if (usedNames.has(full)) continue;
+    usedNames.add(full);
+    citizens.push({
+      name: full,
+      age: rint(19, 97),
+      job: citizens.length === 0 ? "Mayor-for-Now" : jobPool.splice(rint(0, jobPool.length - 1), 1)[0],
+      quirk: fill(pick(QUIRKS), { n: rint(3, 19), noun: pick(NOUNS), adj: pick(ADJS), year: rint(1930, 2019) }),
+      face: pick(FACES)
+    });
+  }
+
+  const weather = pick(WEATHERS);
+  const animal = pick(ANIMALS);
+
+  const headlines = [];
+  const usedHl = new Set();
+  while (headlines.length < 4) {
+    const idx = rint(0, HEADLINES.length - 1);
+    if (usedHl.has(idx)) continue;
+    usedHl.add(idx);
+    const [tag, tpl] = HEADLINES[idx];
+    headlines.push({
+      tag,
+      text: fill(tpl, {
+        noun, adj: pick(ADJS), weather, animal,
+        name: pick(citizens).name, street: pick(streets), n: rint(2, 14)
+      })
+    });
+  }
+
+  return {
+    name, motto, year, weather, animal, streets, citizens, headlines,
+    population: rint(212, 4180),
+    pondName: "Lake " + pick(FIRST_NAMES),
+    paperName: fill(pick(PAPER_NAMES), { town: name, noun: cap(noun), adj: cap(adj) }),
+    surveyor: "surveyed badly by " + pick(FIRST_NAMES) + " " + pick(LAST_NAMES) + ", " + rint(year, 2021)
+  };
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* ---------- render ---------- */
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+function render(seed) {
+  const town = generateTown(seed);
+  document.title = town.name + " — Whateversville";
+  document.getElementById("townName").textContent = town.name;
+  document.getElementById("motto").textContent = "“" + town.motto + "”";
+  document.getElementById("founded").textContent = town.year;
+  document.getElementById("population").textContent = town.population.toLocaleString();
+  document.getElementById("weather").textContent = town.weather;
+  document.getElementById("animal").textContent = town.animal;
+  document.getElementById("surveyor").textContent = town.surveyor;
+  document.getElementById("paperName").textContent = town.paperName;
+  document.getElementById("seedLabel").textContent = String(seed);
+  document.getElementById("map").innerHTML = buildMap(town);
+
+  document.getElementById("citizens").innerHTML = town.citizens.map((c, i) => `
+    <div class="citizen${i === 0 ? " mayor" : ""}">
+      <span class="face">${c.face}</span>
+      <div class="name">${esc(c.name)}, ${c.age}${i === 0 ? '<span class="badge">Mayor</span>' : ""}</div>
+      <div class="job">${esc(c.job)}</div>
+      <div class="quirk">${esc(c.quirk)}</div>
+    </div>`).join("");
+
+  document.getElementById("news").innerHTML = town.headlines.map(h =>
+    `<li><span class="tag">${esc(h.tag)}</span>${esc(h.text)}</li>`).join("");
+}
+
+/* ---------- seed / URL plumbing ---------- */
+function seedFromHash() {
+  const m = location.hash.match(/^#(\d{1,10})$/);
+  return m ? (parseInt(m[1], 10) >>> 0) : null;
+}
+function newSeed() { return (Math.random() * 4294967296) >>> 0; }
+
+let currentSeed = seedFromHash();
+if (currentSeed === null) {
+  currentSeed = newSeed();
+  history.replaceState(null, "", "#" + currentSeed);
+}
+render(currentSeed);
+
+document.getElementById("btnNew").addEventListener("click", () => {
+  currentSeed = newSeed();
+  history.pushState(null, "", "#" + currentSeed);
+  render(currentSeed);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+window.addEventListener("hashchange", () => {
+  const s = seedFromHash();
+  if (s !== null && s !== currentSeed) { currentSeed = s; render(currentSeed); }
+});
+document.getElementById("btnCopy").addEventListener("click", async () => {
+  const url = location.href;
+  try { await navigator.clipboard.writeText(url); }
+  catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = url; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); ta.remove();
+  }
+  const toast = document.getElementById("toast");
+  toast.classList.add("show");
+  setTimeout(() => toast.classList.remove("show"), 1800);
+});
+</script>
+</body>
+</html>
